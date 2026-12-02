@@ -1,3 +1,4 @@
+// Copyright 2026 The Epic Cash Developers
 // Copyright 2019 The Grin Developers
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
@@ -37,6 +38,7 @@ pub const USER_AGENT: &'static str = concat!("MW/Epic ", env!("CARGO_PKG_VERSION
 const OTHER_MAGIC: [u8; 2] = [73, 43];
 const FLOONET_MAGIC: [u8; 2] = [83, 59];
 const MAINNET_MAGIC: [u8; 2] = [97, 61];
+const DISCARD_BUFFER_SIZE: usize = 8 * 1024;
 
 // Types of messages.
 // Note: Values here are *important* so we should only add new values at the
@@ -65,8 +67,8 @@ enum_from_primitive! {
 		BanReason = 18,
 		GetTransaction = 19,
 		TransactionKernel = 20,
-		KernelDataRequest = 21,
-		KernelDataResponse = 22,
+		//KernelDataRequest = 21,
+		//KernelDataResponse = 22,
 		GetHeadersFastSync = 23,
 		FastHeaders = 24,
 		OnionAddressRequest = 25,
@@ -111,8 +113,8 @@ fn max_msg_size(msg_type: Type) -> u64 {
 		Type::BanReason => 64,
 		Type::GetTransaction => 32,
 		Type::TransactionKernel => 32,
-		Type::KernelDataRequest => 0,
-		Type::KernelDataResponse => 8,
+		//Type::KernelDataRequest => 0,
+		//Type::KernelDataResponse => 8,
 		Type::OnionAddressRequest => 0,
 		Type::OnionAddressResponse => 256,
 	}
@@ -194,9 +196,13 @@ pub fn read_body<T: Readable>(
 }
 
 /// Read (an unknown) message from the provided stream and discard it.
-pub fn read_discard(msg_len: u64, stream: &mut dyn Read) -> Result<(), Error> {
-	let mut buffer = vec![0u8; msg_len as usize];
-	stream.read_exact(&mut buffer)?;
+pub fn read_discard(mut msg_len: u64, stream: &mut dyn Read) -> Result<(), Error> {
+	let mut buffer = [0u8; DISCARD_BUFFER_SIZE];
+	while msg_len > 0 {
+		let len = msg_len.min(buffer.len() as u64) as usize;
+		stream.read_exact(&mut buffer[..len])?;
+		msg_len -= len as u64;
+	}
 	Ok(())
 }
 
@@ -809,33 +815,6 @@ impl Readable for TxHashSetArchive {
 			height,
 			bytes,
 		})
-	}
-}
-
-pub struct KernelDataRequest {}
-
-impl Writeable for KernelDataRequest {
-	fn write<W: Writer>(&self, _writer: &mut W) -> Result<(), ser::Error> {
-		Ok(())
-	}
-}
-
-pub struct KernelDataResponse {
-	/// Size in bytes of the attached kernel data file.
-	pub bytes: u64,
-}
-
-impl Writeable for KernelDataResponse {
-	fn write<W: Writer>(&self, writer: &mut W) -> Result<(), ser::Error> {
-		writer.write_u64(self.bytes)?;
-		Ok(())
-	}
-}
-
-impl Readable for KernelDataResponse {
-	fn read(reader: &mut dyn Reader) -> Result<KernelDataResponse, ser::Error> {
-		let bytes = reader.read_u64()?;
-		Ok(KernelDataResponse { bytes })
 	}
 }
 
