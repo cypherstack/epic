@@ -1,3 +1,4 @@
+// Copyright 2026 The Epic Cash Developers
 // Copyright 2018 The Grin Developers
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
@@ -23,7 +24,7 @@ use crate::core::core::{
 use crate::core::global;
 use crate::core::pow;
 use crate::core::pow::PoWType;
-use crate::core::ser::{ProtocolVersion, Readable, StreamingReader};
+use crate::core::ser::ProtocolVersion;
 use crate::error::Error;
 use crate::pipe;
 use crate::store;
@@ -38,7 +39,6 @@ use crate::util::RwLock;
 use epic_store::Error::NotFoundErr;
 use std::collections::HashMap;
 use std::fs::{self, File};
-use std::io::Read;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
@@ -779,28 +779,6 @@ impl Chain {
 		txhashset.merkle_proof(commit)
 	}
 
-	/// Provides a reading view into the current kernel state.
-	pub fn kernel_data_read(&self) -> Result<File, Error> {
-		let txhashset = self.txhashset.read();
-		txhashset::rewindable_kernel_view(&txhashset, |view, _| view.kernel_data_read())
-	}
-
-	/// Writes kernels provided to us (via a kernel data download).
-	/// Currently does not write these to disk and simply deserializes
-	/// the provided data.
-	/// TODO - Write this data to disk and validate the rebuilt kernel MMR.
-	pub fn kernel_data_write(&self, reader: &mut dyn Read) -> Result<(), Error> {
-		let mut count = 0;
-		let mut stream = StreamingReader::new(reader, ProtocolVersion::local());
-		while let Ok(_kernel) = TxKernel::read(&mut stream) {
-			count += 1;
-		}
-
-		debug!("kernel_data_write: read {} kernels", count);
-
-		Ok(())
-	}
-
 	/// Provides a reading view into the current txhashset state as well as
 	/// the required indexes for a consumer to rewind to a consistent state
 	/// at the provided block hash.
@@ -1042,7 +1020,7 @@ impl Chain {
 		let mut hashes: Option<Vec<Hash>> = None;
 		if !self.check_txhashset_needed("txhashset_write".to_owned(), &mut hashes)? {
 			warn!("txhashset_write: txhashset received but it's not needed! ignored.");
-			return Err(Error::InvalidTxHashSet("not needed".to_owned()).into());
+			return Err(Error::Unfit("txhashset no longer needed".to_owned()).into());
 		}
 
 		let header = match self.get_block_header(&h) {
@@ -1546,13 +1524,15 @@ impl Chain {
 		Ok(store::DifficultyIterAll::from(head.last_block_h, store))
 	}
 
-	/// Builds an iterator on blocks starting from the current chain head and
-	/// running backward. Specialized to return information pertaining to block
-	/// difficulty calculation (timestamp and previous difficulties).
-	pub fn bottles_iter(&self, policy: u8) -> Result<store::BottleIter<'_>, Error> {
-		let head = self.head()?;
+	/// Builds an iterator on blocks starting from the provided block hash and
+	/// running backward.
+	pub fn bottles_iter_from(
+		&self,
+		start: Hash,
+		policy: u8,
+	) -> Result<store::BottleIter<'_>, Error> {
 		let store = self.store.clone();
-		Ok(store::BottleIter::from(head.last_block_h, store, policy))
+		Ok(store::BottleIter::from(start, store, policy))
 	}
 
 	/// Check whether we have a block without reading it

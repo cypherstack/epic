@@ -1,3 +1,43 @@
+epic (4.1.2) jammy; urgency=medium
+
+  [ Epic Team ]
+  * update dependencies, hardening
+  * version bump
+
+ -- Epic Team <info@epiccash.com>  Tue, 2 Nov 2026 12:00:00 +0000
+
+epic (4.1.1) jammy; urgency=medium
+
+  [ Epic Team ]
+  * improve peer recovery and maintenance
+  * version bump
+
+ -- Epic Team <info@epiccash.com>  Tue, 20 Oct 2026 12:00:00 +0000
+
+epic (4.1.0) jammy; urgency=high
+
+  [ Epic Team ]
+  * hardening and fixes
+  * version bump
+
+ -- Epic Team <info@epiccash.com>  Wed, 7 Oct 2026 12:00:00 +0000
+
+epic (4.0.4) jammy; urgency=high
+
+  [ Epic Team ]
+  * regression fix
+  * dependency update
+  * version bump
+
+ -- Epic Team <info@epiccash.com>  Mon, 21 Sep 2026 12:00:00 +0000
+
+epic (4.0.2) jammy; urgency=high
+
+  [ Epic Team ]
+  * upstream fixes
+
+ -- Epic Team <info@epiccash.com>  Sun, 17 Mar 2026 12:00:00 +0000
+
 epic (4.0.0) focal; urgency=high
 
   [ Epic Team ]

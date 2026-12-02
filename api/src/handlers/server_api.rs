@@ -1,3 +1,4 @@
+// Copyright 2026 The Epic Cash Developers
 // Copyright 2020 The Grin Developers
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
@@ -21,7 +22,7 @@ use crate::router::{Handler, ResponseFuture};
 use crate::types::*;
 use crate::web::*;
 
-use hyper::{Request, StatusCode};
+use hyper::Request;
 use serde_json::json;
 use std::sync::Weak;
 
@@ -39,29 +40,6 @@ impl IndexHandler {}
 impl Handler<Full<Bytes>> for IndexHandler {
 	fn get(&self, _req: Request<hyper::body::Incoming>) -> ResponseFuture {
 		json_response_pretty(&self.list)
-	}
-}
-
-pub struct KernelDownloadHandler {
-	pub peers: Weak<p2p::Peers>,
-}
-
-impl Handler<Full<Bytes>> for KernelDownloadHandler {
-	fn post(&self, _req: Request<hyper::body::Incoming>) -> ResponseFuture {
-		if let Some(peer) = w_fut!(&self.peers).most_work_peer() {
-			match peer.send_kernel_data_request() {
-				Ok(_) => response(StatusCode::OK, "{}"),
-				Err(e) => response(
-					StatusCode::INTERNAL_SERVER_ERROR,
-					format!("requesting kernel data from peer failed: {:?}", e),
-				),
-			}
-		} else {
-			response(
-				StatusCode::INTERNAL_SERVER_ERROR,
-				format!("requesting kernel data from peer failed (no peers)"),
-			)
-		}
 	}
 }
 
@@ -84,10 +62,21 @@ impl StatusHandler {
 		let next_halving = blocks_to_next_halving(head.height);
 		let supply = fast_total_supply(head.height); // <-- Use the optimized function
 		let max_supply = 21_000_000; // or whatever your max is
+		let peers = w(&self.peers)?.connected_peers();
+		let connections_inbound = peers
+			.iter()
+			.filter(|peer| peer.info.is_inbound())
+			.count() as u32;
+		let connections_outbound = peers
+			.iter()
+			.filter(|peer| peer.info.is_outbound())
+			.count() as u32;
 
 		Ok(Status::from_tip_and_peers(
 			head,
-			w(&self.peers)?.peer_count(),
+			peers.len() as u32,
+			connections_inbound,
+			connections_outbound,
 			api_sync_status,
 			api_sync_info,
 			supply / EPIC_BASE,
